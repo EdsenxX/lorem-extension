@@ -21,7 +21,7 @@ npm run build
 
 **Chrome:** abre `chrome://extensions`, activa *Modo de desarrollador*, pulsa *Cargar descomprimida* y elige `dist/chrome`. Se queda instalada.
 
-**Firefox:** abre `about:debugging#/runtime/this-firefox`, pulsa *Cargar complemento temporal* y elige `dist/firefox/manifest.json`. Se quita al cerrar Firefox; para dejarla fija, Mozilla tiene que firmarla (ver [tienda/publicar.md](tienda/publicar.md)).
+**Firefox:** abre `about:debugging#/runtime/this-firefox`, pulsa *Cargar complemento temporal* y elige `dist/firefox/manifest.json`. Se quita al cerrar Firefox; para dejarla fija, Mozilla tiene que firmarla (ver [docs/publicar.md](docs/publicar.md)).
 
 Las pestañas que ya estaban abiertas hay que recargarlas.
 
