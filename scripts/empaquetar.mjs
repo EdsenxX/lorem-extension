@@ -8,5 +8,5 @@ for (const navegador of ["chrome", "firefox"]) {
   execFileSync("zip", ["-qr", `../lorem-${navegador}-${version}.zip`, "."], { cwd: `${raiz}dist/${navegador}` });
 }
 execFileSync("zip", ["-qr", `dist/lorem-codigo-fuente-${version}.zip`,
-  "src", "iconos", "scripts", "manifest.json", "package.json", "package-lock.json", "README.md"], { cwd: raiz });
+  "src", "iconos", "scripts", "manifest.json", "package.json", "package-lock.json", "README.md", "LICENSE"], { cwd: raiz });
 console.log("Listo: dist/*.zip");

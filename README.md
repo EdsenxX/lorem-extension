@@ -10,7 +10,7 @@ Extensión para Chrome (123 o posterior) y Firefox (142 o posterior) que llena c
 - **No aparece** en contraseñas, tarjetas, códigos de un solo uso, campos bloqueados o de solo lectura, ni editores de código.
 - **Botón de la barra:** la apaga en un sitio y restablece los ajustes del clic.
 
-No usa internet ni recopila datos. Las preferencias se guardan en el navegador.
+No usa internet ni recopila datos. Las preferencias se guardan en el navegador. Ver la [política de privacidad](PRIVACIDAD.md).
 
 ## Instalar para uso propio
 
@@ -49,6 +49,15 @@ Las pestañas que ya estaban abiertas hay que recargarlas.
 | `src/ajustes.*` | Ventana del botón de la barra |
 | `scripts/construir.mjs` | Diferencias entre los dos navegadores |
 
+## Reconstruir los paquetes de las tiendas
+
+```bash
+npm ci
+npm run build
+```
+
+El resultado queda en `dist/chrome` y `dist/firefox`, idéntico a lo publicado. Comprobado en Linux x64 con Node 22.23.2 y npm 10.9.8.
+
 ## Límites conocidos
 
 - En un editor enriquecido se reemplaza todo su contenido, igual que en un textarea. En Gutenberg, solo el bloque donde está el cursor; al pedir varios párrafos, cada uno es un bloque.
@@ -56,3 +65,11 @@ Las pestañas que ya estaban abiertas hay que recargarlas.
 - En un editor que limpia lo que se pega, los párrafos quedan como él los deje.
 - Un límite que solo valida el servidor no se puede detectar.
 - El logo se dibuja encima del campo: en un campo lleno puede tapar las últimas letras.
+
+## Contribuir
+
+Los forks, reportes y cambios son bienvenidos: ver [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licencia
+
+[MIT](LICENSE)

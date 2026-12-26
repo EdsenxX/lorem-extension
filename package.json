@@ -3,6 +3,8 @@
   "version": "1.2.0",
   "private": true,
   "description": "Extensión para Chrome y Firefox que llena campos con texto de relleno desde el propio campo.",
+  "license": "MIT",
+  "repository": "github:EdsenxX/lorem-extension",
   "type": "module",
   "engines": {
     "node": ">=20"

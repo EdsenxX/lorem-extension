@@ -7,7 +7,7 @@
 1. Registro de desarrollador en <https://chrome.google.com/webstore/devconsole> (pago único de 5 USD).
 2. Subir `lorem-chrome-<versión>.zip`.
 3. Llenar la ficha con los textos de abajo y las imágenes de esta carpeta.
-4. Publicar la política de privacidad en una dirección web y ponerla en la ficha.
+4. Poner en la ficha la dirección de la política de privacidad (abajo).
 
 Pedir acceso a todos los sitios puede alargar la revisión.
 
@@ -46,6 +46,9 @@ Pedir acceso a todos los sitios puede alargar la revisión.
 - *storage:* guarda los ajustes del clic y los sitios donde se apagó.
 - *activeTab:* permite que la ventana del botón sepa en qué sitio está, para apagarla ahí.
 
-## Política de privacidad
+## Direcciones
 
-> Lorem en un clic no recopila, guarda ni envía datos personales ni el contenido de las páginas. Lee el campo en uso solo para saber su tipo y su máximo de caracteres y para poder deshacer, dentro del navegador. Las preferencias (ajustes del clic y sitios donde se apagó) se guardan en el navegador y se borran al desinstalar la extensión.
+- **Política de privacidad:** <https://github.com/EdsenxX/lorem-extension/blob/main/PRIVACIDAD.md>
+- **Página del proyecto:** <https://github.com/EdsenxX/lorem-extension>
+- **Soporte:** <https://github.com/EdsenxX/lorem-extension/issues>
+- **Licencia (Firefox):** MIT
