@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Lorem en un clic",
+  "version": "1.0.0",
+  "description": "Llena cualquier campo con texto de relleno: un clic inserta lorem ipsum a la medida; doble clic o mantener abre las opciones.",
+  "icons": { "16": "iconos/16.png", "32": "iconos/32.png", "48": "iconos/48.png", "128": "iconos/128.png" },
+  "action": {
+    "default_popup": "ajustes.html",
+    "default_title": "Lorem en un clic",
+    "default_icon": { "16": "iconos/16.png", "32": "iconos/32.png" }
+  },
+  "permissions": ["storage", "activeTab"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["contenido.js"],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    }
+  ]
+}

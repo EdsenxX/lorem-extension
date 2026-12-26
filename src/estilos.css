@@ -1,0 +1,90 @@
+/* Tinta magenta de imprenta: no se confunde con el rojo de error, el verde de éxito ni el azul de foco. */
+.capa {
+  --ink: #b5126b; --ink-deep: #8f0b53; --on-ink: #fff; --tint: #fbe9f2;
+  --surface: #fff; --sunken: #f3f2f5; --text: #221d26; --muted: #635c69; --line: #d9d5dd; --control: #8b8492;
+  --warn: #8a4b00; --warn-bar: #d98613; --shadow: 0 1px 2px #1c10241f, 0 12px 32px #1c102429;
+  color-scheme: light;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text); text-align: left; direction: ltr;
+}
+.capa[data-tema="oscuro"] {
+  --ink: #ff8cc4; --ink-deep: #ffb1d8; --on-ink: #35061f; --tint: #43203a;
+  --surface: #26222b; --sunken: #1a171e; --text: #f2eef5; --muted: #b9b0c0; --line: #453e4c; --control: #92889b;
+  --warn: #ffc27a; --warn-bar: #e79a35; --shadow: 0 1px 2px #0006, 0 14px 36px #0009;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; margin: 0; }
+button { cursor: pointer; }
+.marca { display: block; width: 20px; height: 20px; flex: none; }
+.marca .fondo { fill: var(--ink); }
+.marca .tinta { fill: var(--on-ink); }
+
+/* Logo en el campo */
+.logo {
+  position: absolute; left: 0; top: 0; width: 28px; height: 28px; padding: 4px; border: 0; background: none; border-radius: 7px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.logo[data-rol="encima"] { opacity: .45; }
+.logo:hover { opacity: 1; background: var(--tint); }
+.logo:hover .fondo { fill: var(--ink-deep); }
+.logo .aro { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.logo .aro rect { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.logo.presionado .aro rect { stroke-dashoffset: 0; transition: stroke-dashoffset .5s linear; }
+.logo.chico { width: 20px; height: 20px; padding: 3px; }
+.logo.chico .marca { width: 14px; height: 14px; }
+
+.ayuda, .aviso { position: absolute; left: 0; top: 0; width: max-content; max-width: 280px; font-size: 12px; font-weight: 500; line-height: 1.45; border-radius: 7px; padding: 7px 10px; }
+.ayuda { background: #221d26; color: #fff; pointer-events: none; }
+.capa[data-tema="oscuro"] .ayuda { background: #f2eef5; color: #221d26; }
+.aviso { background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow); display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
+.enlace { border: 0; background: none; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Popup */
+.popup {
+  position: absolute; left: 0; top: 0; width: 328px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+  background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 14px; display: grid; gap: 14px;
+}
+.cabeza { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 9px; align-items: center; }
+.cabeza strong { display: block; font-weight: 650; font-size: 14px; }
+.cabeza span { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cerrar { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.cerrar:hover { background: var(--sunken); }
+.equis { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.grupo { display: flex; background: var(--sunken); border-radius: 7px; padding: 3px; border: 0; margin: 0; min-width: 0; }
+.grupo label { flex: 1 1 auto; position: relative; }
+.grupo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.grupo span { display: block; text-align: center; padding: 5px 6px; border-radius: 5px; font-weight: 500; font-size: 12.5px; color: var(--muted); }
+.grupo input:checked + span { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px #1c102433; }
+.capa[data-tema="oscuro"] .grupo input:checked + span { background: var(--tint); }
+.fila { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.fila > span { font-weight: 500; }
+.pasos { display: flex; border: 1px solid var(--control); border-radius: 7px; overflow: hidden; }
+.pasos button { width: 32px; height: 30px; border: 0; background: none; font-size: 17px; line-height: 1; padding: 0; }
+.pasos button:hover { background: var(--sunken); }
+.pasos input { width: 58px; border: 0; background: none; text-align: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; padding: 0; }
+.pasos input::-webkit-inner-spin-button { appearance: none; }
+.casillas { display: grid; gap: 8px; }
+.casilla { display: flex; gap: 9px; align-items: center; cursor: pointer; }
+.casilla input { accent-color: var(--ink); width: 15px; height: 15px; flex: none; }
+.medidor { display: grid; gap: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.medidor > div { display: flex; justify-content: space-between; gap: 10px; }
+.barra { display: block; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--ink); }
+.medidor.ajustado .barra i { background: var(--warn-bar); }
+.recorte { color: var(--warn); font-weight: 600; }
+.recorte:empty { display: none; }
+.pie { display: flex; gap: 8px; align-items: center; }
+.pie .hueco { flex: 1; }
+.boton { height: 34px; padding: 0 13px; border-radius: 7px; border: 1px solid var(--control); background: none; font-weight: 600; white-space: nowrap; }
+.boton:hover { background: var(--sunken); }
+.boton.principal { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.boton.principal:hover { background: var(--ink-deep); }
+.valores { display: grid; gap: 2px; margin: 0 -6px -6px; }
+.valores button { text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 7px; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.valores button:hover { background: var(--tint); }
+.valores small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+button:focus-visible, .pasos input:focus-visible, .casilla input:focus-visible, .grupo input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pasos button:focus-visible, .pasos input:focus-visible { outline-offset: -2px; }
+@media print { .capa { display: none; } }
