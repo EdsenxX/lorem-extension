@@ -15,7 +15,11 @@ const pagina = (cuerpo, cabeceras = {}) => ({
 
 const filas = (...campos) => campos.map((c) => `<div class="fila">${c}</div>`).join('');
 
+import { EDITORES } from './editores.mjs';
+
 export const PAGINAS = {
+  ...EDITORES(pagina),
+
   '/longitudes': pagina(filas(
     '<input id="corto" maxlength="60">',
     '<input id="doce" maxlength="12">',
@@ -115,6 +119,38 @@ export const PAGINAS = {
       <div style="height:60px"></div><input id="interno"><div style="height:300px"></div>
     </div>
     <div style="height:1200px"></div>`),
+
+  // Como el botón de Bitwarden: contenedor de 0×0 en la capa superior, shadow root cerrado e iframe fijo.
+  '/gestor': pagina(`
+    <input id="alto" type="email" style="width:400px;height:52px;padding:0 16px"><br><br>
+    <input id="medio" type="email" style="width:300px;height:36px"><br><br>
+    <input id="bajo" type="email" style="width:300px;height:24px"><br><br>
+    <x-campo></x-campo>
+    <script>
+      customElements.define('x-campo', class extends HTMLElement {
+        constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<input type="email" style="width:300px;height:44px">'; }
+      });
+      let host;
+      addEventListener('focusin', (e) => { const campo = e.composedPath()[0]; setTimeout(() => {
+        host?.remove();
+        host = document.createElement('gestor-x');
+        host.setAttribute('popover', 'manual');
+        host.style.cssText = 'all:initial!important;position:fixed!important;display:block!important;z-index:2147483647!important';
+        const r = campo.getBoundingClientRect();
+        const u = Math.min(r.height, 40);
+        const h = (u >= 40 ? 0.42 : u >= 35 ? 0.42 : 0.37) * u;
+        const icono = document.createElement('iframe');
+        window.botonAjeno = { x: Math.round(r.right - u + h / 2), y: Math.round(r.top + h / 2), lado: Math.round(u - h) };
+        icono.style.cssText = 'all:initial;position:fixed;display:block;background:#175ddc;left:' + botonAjeno.x + 'px;top:' + botonAjeno.y + 'px;width:' + botonAjeno.lado + 'px;height:' + botonAjeno.lado + 'px';
+        host.attachShadow({ mode: 'closed' }).append(icono);
+        document.body.append(host);
+        host.showPopover();
+      }, 250); });
+    </script>`),
+
+  '/formulario': pagina(`
+    <form id="f"><input id="uno" style="width:400px;height:36px;display:block"><textarea id="varios" style="width:400px;height:110px"></textarea><button>Guardar</button></form>
+    <script>window.envios = 0; f.addEventListener('submit', (e) => { e.preventDefault(); window.envios++; });</script>`),
 
   '/bordes': pagina(`
     <input id="abajo" style="position:fixed;left:20px;bottom:4px">

@@ -465,6 +465,56 @@ export function casos(nombre) {
       await esperarValor(p, b, 'cambia', (v) => v !== primero);
     });
 
+    it('R16. el logo se aparta del botón de un gestor de contraseñas', LIMITE, async () => {
+      const p = await abrir('/gestor');
+      const campos = [await p.$('#alto'), await p.$('#medio'), await p.$('#bajo'), await p.evaluateHandle(() => document.querySelector('x-campo').shadowRoot.querySelector('input'))];
+      for (const [i, campo] of campos.entries()) {
+        await p.evaluate(() => { window.botonAjeno = null; });
+        const logo = await enfocar(p, campo);
+        await esperar(p, 'aparece el botón ajeno', () => window.botonAjeno);
+        await pausa(350);
+        const l = await logo.boundingBox();
+        const c = await campo.boundingBox();
+        const b = await p.evaluate(() => window.botonAjeno);
+        assert.ok(l && l.x + l.width <= b.x && l.x >= c.x, `campo ${i}: ${JSON.stringify({ l, b })}`);
+        assert.ok(b.x - (l.x + l.width) < 14, `campo ${i}: el logo quedó lejos: ${JSON.stringify({ l, b })}`);
+        await p.mouse.click(...(await centro(logo)));
+        await esperarValor(p, campo, 'inserta un correo', (v) => v.includes('@'));
+      }
+    });
+
+    it('R17. Enter en la cantidad no envía el formulario ni parte el texto', LIMITE, async () => {
+      const p = await abrir('/formulario');
+      for (const id of ['#uno', '#varios']) {
+        const campo = await p.$(id);
+        await abrirPopup(p, p, campo);
+        await unidad(p, 'palabras');
+        await cantidad(p, p, 3);
+        await p.keyboard.press('Enter');
+        await esperarOculto(p, '.popup');
+        await pausa(150);
+        assert.equal(await valor(campo), 'Lorem ipsum dolor');
+      }
+      assert.equal(await p.evaluate(() => window.envios), 0);
+    });
+
+    it('R18. Ctrl+Z tras insertar devuelve lo que había', LIMITE, async () => {
+      const p = await abrir('/formulario');
+      for (const id of ['#uno', '#varios']) {
+        const campo = await p.$(id);
+        await campo.click();
+        await p.keyboard.type('mi texto');
+        await (await enfocar(p, campo)).click();
+        await esperarValor(p, campo, 'inserta', (v) => v.startsWith('Lorem'));
+        await pausa(200);
+        await p.keyboard.down('Control');
+        await p.keyboard.press('z');
+        await p.keyboard.up('Control');
+        await esperarValor(p, campo, 'recupera', (v) => v === 'mi texto');
+        await esperarOculto(p, '.aviso');
+      }
+    });
+
     it('R13. un triple clic deja abierto el popup', LIMITE, async () => {
       const p = await abrir('/previo');
       const logo = await enfocar(p, await p.$('#b'));

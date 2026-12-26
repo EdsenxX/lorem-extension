@@ -27,6 +27,7 @@ for (const [navegador, manifiesto] of Object.entries(manifiestos)) {
   const comun = { bundle: true, charset: "utf8", target: navegador === "chrome" ? "chrome123" : "firefox142", logLevel: "warning" };
   await Promise.all([
     build({ ...comun, entryPoints: [raiz + "src/contenido.js"], outfile: salida + "contenido.js", format: "iife", loader: { ".css": "text" } }),
+    build({ ...comun, entryPoints: [raiz + "src/puente.js"], outfile: salida + "puente.js", format: "iife" }),
     build({ ...comun, entryPoints: [raiz + "src/ajustes.js"], outfile: salida + "ajustes.js", format: "esm" }),
     cp(raiz + "src/ajustes.html", salida + "ajustes.html"),
     cp(raiz + "src/ajustes.css", salida + "ajustes.css"),

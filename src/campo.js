@@ -1,5 +1,6 @@
 // Todo lo que se sabe de un campo: si se puede llenar, qué admite y cómo escribir en él.
 import { generar } from "./generador.js";
+import { editorDe, esEditor, esEditorCorto, escribirEnEditor, fotografiar, fuenteDe, marcoDe, restaurarEditor, textoDe } from "./editor.js";
 
 const TIPOS_TEXTO = new Set(["text", "search", "email", "tel", "url"]);
 const TIPOS_FECHA = new Set(["date", "time", "datetime-local", "month", "week"]);
@@ -34,8 +35,15 @@ export function anotarContrasena(el) {
   if (el?.localName === "input" && el.type === "password") fueronContrasena.add(el);
 }
 
+/** El campo que corresponde a un nodo de la página (el propio input o el editor que lo contiene), o null. */
+export function campoDe(nodo) {
+  if (nodo?.localName === "input" || nodo?.localName === "textarea") return esRellenable(nodo) ? nodo : null;
+  const editor = editorDe(nodo);
+  return editor && esRellenable(editor) ? editor : null;
+}
+
 export function esRellenable(el) {
-  if (el?.localName !== "input" && el?.localName !== "textarea") return false;
+  if (esEditor(el)) return editorDe(el) === el && !nombreSensible(el.id, el.getAttribute("aria-label"), fuenteDe(el)?.name);
   if (el.localName === "input" && !TIPOS_TEXTO.has(el.type) && !TIPOS_FECHA.has(el.type) && el.type !== "number") {
     anotarContrasena(el);
     return false;
@@ -46,11 +54,11 @@ export function esRellenable(el) {
 }
 
 /** Un textarea de un solo renglón se trata como input. */
-export const esDeUnRenglon = (el) => el.localName === "input" || el.rows === 1 || el.clientHeight < 46;
+export const esDeUnRenglon = (el) => esEditor(el) ? esEditorCorto(el) : el.localName === "input" || el.rows === 1 || el.clientHeight < 46;
 
 /** "texto" abre el popup de opciones; las demás clases, una lista de valores válidos. */
 export function claseDe(el) {
-  if (el.localName === "textarea") return "texto";
+  if (el.localName === "textarea" || esEditor(el)) return "texto";
   if (TIPOS_FECHA.has(tipoDe(el))) return "fecha";
   if (["email", "tel", "url", "number"].includes(el.type)) return el.type;
   const pista = `${el.name} ${el.id} ${el.getAttribute("autocomplete") ?? ""}`;
@@ -90,18 +98,21 @@ export function maximoEnTexto(texto, largoActual) {
   return 0;
 }
 
+const OTRO_CAMPO = "input, textarea, select, label, [contenteditable]";
 function textosCercanos(el) {
   const raiz = el.getRootNode();
-  const descritos = (el.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean).map((id) => raiz.getElementById?.(id));
-  const vecinos = [el.nextElementSibling, el.nextElementSibling?.nextElementSibling, el.parentElement?.nextElementSibling]
+  const caja = esEditor(el) ? marcoDe(el) : el;
+  const descritos = `${el.getAttribute("aria-describedby") ?? ""} ${el.getAttribute("aria-labelledby") ?? ""}`.split(/\s+/).filter(Boolean).map((id) => raiz.getElementById?.(id));
+  const vecinos = [caja.nextElementSibling, caja.nextElementSibling?.nextElementSibling, caja.parentElement?.nextElementSibling]
     // Un vecino con campos propios habla de otro campo.
-    .filter((v) => v && !v.matches("input,textarea,select,label") && !v.querySelector("input,textarea,select,label"));
-  return [...(el.labels ?? []), ...descritos, ...vecinos].filter(Boolean).map((n) => n.textContent).concat(el.placeholder ?? "");
+    .filter((v) => v && !v.matches(OTRO_CAMPO) && !v.querySelector(OTRO_CAMPO));
+  return [...(el.labels ?? fuenteDe(el)?.labels ?? []), ...descritos, ...vecinos].filter(Boolean).map((n) => n.textContent).concat(el.placeholder ?? "");
 }
 
 /** Máximo de caracteres del campo, o 0 si no se detecta ninguno. */
 export function maximoDe(el, { deTextos = true } = {}) {
   if (el.maxLength > 0) return el.maxLength;
+  if (esEditor(el) && maximoDeFuente(el)) return maximoDeFuente(el);
   for (const a of ATRIBUTOS_MAXIMO) {
     const n = numero(el.getAttribute(a));
     if (n > 0) return n;
@@ -109,24 +120,51 @@ export function maximoDe(el, { deTextos = true } = {}) {
   const patron = /^\^?(?:\.|\[[^\]]+\]|\\[wds])\{\d*,(\d+)\}\$?$/.exec(el.pattern || "");
   if (patron) return Number(patron[1]);
   for (const t of deTextos ? textosCercanos(el) : []) {
-    const n = maximoEnTexto(t, el.value.length);
+    const n = maximoEnTexto(t, leer(el).length);
     if (n > 0) return n;
   }
   return maximoAprendido.get(el) ?? 0;
 }
 
+// En un editor, el máximo del <textarea> original cuenta también las etiquetas: es HTML lo que se guarda.
+const maximoDeFuente = (el) => {
+  const fuente = fuenteDe(el);
+  return fuente ? maximoDe(fuente, { deTextos: false }) : 0;
+};
+const ETIQUETAS_POR_PARRAFO = "<p></p>".length;
+
 export function nombreDe(el) {
-  const etiqueta = el.labels?.[0]?.textContent || el.getAttribute("aria-label") || el.placeholder || el.name || "";
+  if (esEditor(el)) {
+    const rotulo = fuenteDe(el)?.labels?.[0] ?? el.ownerDocument.getElementById(el.getAttribute("aria-labelledby")?.split(/\s+/)[0] ?? "");
+    const propio = marcoDe(el) === el ? el.getAttribute("aria-label") : ""; // los editores conocidos ponen ahí ayuda, no un nombre
+    return limpiarNombre(rotulo?.textContent || propio || el.dataset.placeholder || "Editor de texto");
+  }
+  return limpiarNombre(el.labels?.[0]?.textContent || el.getAttribute("aria-label") || el.placeholder || el.name || "");
+}
+
+function limpiarNombre(etiqueta) {
   return etiqueta.replace(/\s+/g, " ").replace(/\s*\(m[aá]x[^)]*\)/i, "").replace(/[\s:*]+$/, "").trim() || "Campo sin nombre";
 }
 
-// ---------- Escritura ----------
+// ---------- Lectura y escritura ----------
+
+export const leer = (el) => (esEditor(el) ? textoDe(el) : el.value);
+
+/** Lo necesario para dejar el campo como estaba: el valor, o una foto del contenido con formato. */
+export const respaldar = (el) => (esEditor(el) ? fotografiar(el) : el.value);
+export const estabaVacio = (respaldo) => (typeof respaldo === "string" ? !respaldo : !respaldo || respaldo.vacio);
+
+export function reponer(el, respaldo) {
+  if (esEditor(el)) restaurarEditor(el, respaldo);
+  else escribir(el, respaldo);
+}
 
 /**
  * Escribe como si lo hubiera hecho la persona. El content script ve el campo sin los añadidos de la
  * página, así que asignar `value` llega al valor nativo y React, Vue y Angular notan el cambio.
  */
 export function escribir(el, valor, { definitivo = true } = {}) {
+  if (esEditor(el)) return void escribirEnEditor(el, valor);
   const anterior = el.value;
   el.value = valor;
   el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: valor }));
@@ -139,6 +177,7 @@ export function escribir(el, valor, { definitivo = true } = {}) {
 
 /** Avisa que el valor ya es definitivo: `keyup` lo usan los contadores hechos con jQuery. */
 export function confirmar(el) {
+  if (esEditor(el)) return; // cada editor avisa de sus cambios a su manera
   el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, composed: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -294,7 +333,8 @@ export const AJUSTES_CLIC = {
 /** Texto para un campo de clase "texto", dentro de su máximo y llegando a su mínimo. */
 export function textoPara(el, ajustes, semilla) {
   const max = ajustes.respetar ? maximoDe(el) : 0;
-  const resultado = generar({ ...ajustes, max, semilla });
+  const porParrafo = max && esEditor(el) && maximoDeFuente(el) ? ETIQUETAS_POR_PARRAFO : 0;
+  const resultado = generar({ ...ajustes, max, porParrafo, semilla });
   const min = max ? Math.min(el.minLength, max) : el.minLength;
   if (ajustes.respetar && resultado.texto.length < min) {
     return generar({ unidad: "caracteres", cantidad: min, inicio: ajustes.inicio, max, semilla });

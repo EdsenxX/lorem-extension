@@ -3,9 +3,11 @@ import css from "./estilos.css";
 import { cajaDe, coincide, subir } from "./arbol.js";
 import { h, s, marca } from "./dom.js";
 import {
-  AJUSTES_CLIC, anotarContrasena, claseDe, confirmar, escribir, esDeUnRenglon, esRellenable, maximoDe, nombreDe, textoPara, valoresDe,
+  AJUSTES_CLIC, anotarContrasena, campoDe, claseDe, confirmar, escribir, esDeUnRenglon, esRellenable, estabaVacio, leer, maximoDe,
+  nombreDe, reponer, respaldar, textoPara, valoresDe,
 } from "./campo.js";
-import { lugarDelAviso, lugarDelLogo, lugarDelPopup, seVe, temaDe, ventana } from "./posicion.js";
+import { enfocarEditor, esEditor, huellaDe, sinDeshacerPropio, volverAlEditor } from "./editor.js";
+import { cajaVisible, lugarDelAviso, lugarDelLogo, lugarDelPopup, seVe, temaDe, ventana } from "./posicion.js";
 import { popupDeTexto, popupDeValores } from "./popup.js";
 import { alCambiarPreferencias, guardar, leerPreferencias, POR_OMISION, sitioDe } from "./almacen.js";
 
@@ -114,10 +116,11 @@ class Logo {
   ubicar(origen, ahora) {
     if (!this.campo) return;
     if (!this.campo.isConnected) return this.poner(null);
-    const caja = this.campo.getBoundingClientRect();
+    const caja = cajaVisible(this.campo, ahora);
     if (ahora - this.revisado > 200) {
       this.revisado = ahora;
       if (!esRellenable(this.campo)) return this.poner(null);
+      if (this.campo.localName === "iframe") vigilarMarco(this.campo);
       this.lugar = lugarDelLogo(this.campo, caja, host);
       const l = this.lugar;
       const lado = l?.chico ? 10 : 14;
@@ -141,7 +144,7 @@ class Logo {
       if (e.button !== 0) return;
       mantenido = false;
       const campo = this.campo;
-      if (profundo(document.activeElement) !== campo) campo.focus({ preventScroll: true });
+      if (campoDe(profundo(document.activeElement)) !== campo) darFoco(campo);
       n.classList.add("presionado");
       this.mantener = setTimeout(() => {
         mantenido = true;
@@ -178,6 +181,8 @@ let conMouse = new Logo();
 const roles = () => { conFoco.nodo.dataset.rol = "activo"; conMouse.nodo.dataset.rol = "encima"; };
 roles();
 
+const darFoco = (campo) => (esEditor(campo) ? enfocarEditor(campo) : campo.focus({ preventScroll: true }));
+
 function enfocar(campo) {
   // El logo que se está presionando debe seguir siendo el mismo botón, o el navegador no emite el clic.
   if (campo && conMouse.campo === campo) {
@@ -191,19 +196,48 @@ function enfocar(campo) {
 
 // Varias inserciones seguidas se deshacen de una vez: siempre se vuelve a lo que escribió la persona.
 const historia = new WeakMap();
-const originalDe = (campo) => {
+const huella = (campo) => (esEditor(campo) ? huellaDe(campo) : "");
+/** ¿El campo sigue como lo dejó la extensión? */
+const intacto = (campo) => {
   const h = historia.get(campo);
-  return h && campo.value === h.escrito ? h.original : campo.value;
+  return !!h && (!h.asentado || (leer(campo) === h.escrito && huella(campo) === h.huella));
 };
+const originalDe = (campo) => (intacto(campo) ? historia.get(campo).original : respaldar(campo));
+
+// Escribir en un editor provoca eventos como los del teclado: no hay que tomarlos por la persona.
+const silencio = new WeakMap();
+const callar = (campo, ms = 1500) => { if (esEditor(campo)) silencio.set(campo, performance.now() + ms); };
+// Hay editores que terminan de escribir más tarde: el puente avisa cuándo.
+const alTerminar = new WeakMap();
+window.addEventListener("lorem-relleno:fin", (e) => {
+  const campo = e.composedPath()[0];
+  callar(campo, 300);
+  alTerminar.get(campo)?.();
+  alTerminar.delete(campo);
+}, true);
 
 function poner(campo, valor, original, opciones) {
+  const h = { original, escrito: "", huella: "", asentado: false };
+  historia.set(campo, h);
+  const anotar = () => {
+    if (historia.get(campo) !== h) return;
+    Object.assign(h, { escrito: leer(campo), huella: huella(campo), asentado: true });
+    if (avisado?.campo === campo) contarEnAviso();
+  };
+  callar(campo);
+  if (esEditor(campo)) alTerminar.set(campo, () => setTimeout(anotar, 250));
   escribir(campo, valor, opciones);
-  historia.set(campo, { original, escrito: campo.value });
+  if (esEditor(campo)) return;
+  anotar();
+  // Algunas páginas recortan o dan formato al valor un instante después.
+  setTimeout(anotar, 60);
 }
 
 function restaurar(campo, original) {
-  escribir(campo, original);
+  callar(campo);
+  reponer(campo, original);
   historia.delete(campo);
+  alTerminar.delete(campo);
 }
 
 // ---------- Insertar con un clic ----------
@@ -219,7 +253,7 @@ function insertar(campo) {
   cerrarPopup("conservar", { avisar: false });
   const antes = originalDe(campo);
   const valor = claseDe(campo) === "texto" ? textoPara(campo, ajustesDelClic(campo), ++semilla).texto : valoresDe(campo)[0]?.[0];
-  if (!valor) return;
+  if (!valor || antes == null) return;
   ultimoClic = campo;
   poner(campo, valor, antes);
   mostrarAviso(campo, antes);
@@ -240,7 +274,7 @@ let campoAyuda = null;
 function contarEnAviso() {
   const { campo } = avisado;
   const max = maximoDe(campo);
-  const n = campo.value.length;
+  const n = leer(campo).length;
   avisoConteo.textContent = claseDe(campo) !== "texto" ? "Valor de prueba" : max ? `${n} de ${max} caracteres` : `${n} caracteres`;
 }
 
@@ -248,16 +282,10 @@ function mostrarAviso(campo, antes) {
   ocultarAyuda();
   avisado = { campo, antes };
   contarEnAviso();
-  // Algunas páginas recortan o dan formato al valor un instante después.
-  setTimeout(() => {
-    if (avisado?.campo !== campo) return;
-    contarEnAviso();
-    if (historia.has(campo)) historia.get(campo).escrito = campo.value;
-  }, 60);
   aviso.hidden = false;
   clearTimeout(relojAviso);
   // Si se reemplazó algo que ya estaba escrito, Deshacer espera a que la persona siga con otra cosa.
-  if (!antes || campo !== conFoco.campo) despedirAviso();
+  if (estabaVacio(antes) || campo !== conFoco.campo) despedirAviso();
   animar();
 }
 
@@ -298,6 +326,7 @@ let popup = null;
 
 function abrirPopup(campo, { trasClic = false } = {}) {
   const antes = originalDe(campo);
+  if (antes == null) return;
   cerrarPopup("conservar", { avisar: false });
   ocultarAviso();
   ocultarAyuda();
@@ -325,19 +354,28 @@ function abrirPopup(campo, { trasClic = false } = {}) {
     const max = maximoDe(campo);
     const aplicar = (motivo) => {
       const p = popup;
+      clearTimeout(p.pendiente);
+      p.pendiente = 0;
+      if (motivo === "teclado" && esEditor(campo)) {
+        // Cambiar un editor le da el foco: se espera a que la persona termine de escribir la cantidad.
+        p.aplicarYa = () => aplicar("ajustes");
+        p.pendiente = setTimeout(p.aplicarYa, 300);
+        return;
+      }
       if (motivo === "otro") semilla += 1;
       if (motivo !== "recordar") {
         let r = textoPara(campo, p.ajustes(), semilla);
-        if (motivo === "otro" && r.texto === campo.value && p.ajustes().inicio) {
+        if (motivo === "otro" && r.texto === p.ultimo && p.ajustes().inicio) {
           // Un texto corto es todo «Lorem ipsum…»: la única forma de variarlo es soltar el inicio.
           p.sinInicio();
           r = textoPara(campo, p.ajustes(), semilla);
         }
         p.escrito = true;
+        p.ultimo = r.texto;
         poner(campo, r.texto, antes, { definitivo: false });
         // Hay campos que al llenarse pasan el foco al siguiente, y eso ya cerró el popup.
         if (popup !== p) return;
-        p.medir(campo.value.length, r);
+        p.medir(esEditor(campo) ? r.texto.replace(/\n+/g, "\n").length : campo.value.length, r);
       }
       if (p.recordar()) guardar({ [clave]: (prefs[clave] = p.ajustes()) });
       else if (prefs[clave] && motivo === "recordar") guardar({ [clave]: (prefs[clave] = null) });
@@ -347,15 +385,20 @@ function abrirPopup(campo, { trasClic = false } = {}) {
   }
   popup.abierto = performance.now();
   capa.append(popup.raiz);
-  animar();
   alAbrir?.();
+  cancelAnimationFrame(cuadro);
+  dibujar(performance.now()); // que nazca en su lugar, no en la esquina de la página
 }
 
 function cerrarPopup(modo = "conservar", { avisar = true } = {}) {
   if (!popup) return;
+  if (popup.pendiente && modo === "conservar") popup.aplicarYa();
+  if (!popup) return;
+  clearTimeout(popup.pendiente);
   const { campo, antes, raiz, escrito } = popup;
   const teniaFoco = sombra.activeElement && raiz.contains(sombra.activeElement);
   popup = null;
+  prestado = null;
   raiz.remove();
   if (!campo.isConnected) return;
   if (modo === "deshacer") restaurar(campo, antes);
@@ -363,8 +406,33 @@ function cerrarPopup(modo = "conservar", { avisar = true } = {}) {
     confirmar(campo);
     if (avisar) mostrarAviso(campo, antes);
   }
-  if (teniaFoco) campo.focus({ preventScroll: true });
+  if (teniaFoco) (esEditor(campo) ? volverAlEditor : darFoco)(campo);
 }
+
+/**
+ * Al cambiar su contenido, muchos editores toman el foco. Si estaba en la cantidad del popup, o la persona
+ * entra a ella mientras tanto, se devuelve al terminar junto con lo que se haya tecleado.
+ */
+let prestado = null;
+const enCantidad = () => !!popup?.cantidad && sombra.activeElement === popup.cantidad;
+window.addEventListener("lorem-relleno:toma", () => { prestado ??= { debe: enCantidad(), teclas: [] }; }, true);
+window.addEventListener("lorem-relleno:suelta", () => {
+  if (!prestado) return;
+  const { debe, teclas, cerrar } = prestado;
+  prestado = null;
+  if (!debe || !popup?.cantidad) return;
+  const entrada = popup.cantidad;
+  if (!enCantidad()) {
+    entrando = true;
+    entrada.focus({ preventScroll: true });
+    entrando = false;
+  }
+  if (teclas.length) {
+    entrada.value = teclas.reduce((v, t) => (t === "Backspace" ? v.slice(0, -1) : v + t), entrada.value);
+    entrada.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (cerrar) cerrarPopup();
+}, true);
 
 // El mousedown no debe quitarle el foco al campo, salvo al escribir la cantidad.
 // `relatedTarget` no siempre dice que el foco va al popup: dentro de un web component señala a su contenedor.
@@ -374,7 +442,10 @@ capa.addEventListener("mousedown", (e) => {
   entrando = true;
   setTimeout(() => { entrando = false; });
 });
-capa.addEventListener("focusin", () => { entrando = false; });
+capa.addEventListener("focusin", () => {
+  entrando = false;
+  if (prestado && enCantidad()) prestado.debe = true;
+});
 
 // ---------- Ciclo de dibujo: solo corre mientras hay algo a la vista ----------
 
@@ -393,6 +464,8 @@ function dibujar(ahora) {
   if (!host.isConnected || ahora - montado > 200) {
     montado = ahora;
     montar();
+    // Pasar de un iframe a otro no emite ningún evento en esta ventana.
+    if (document.activeElement?.localName === "iframe") revisarFoco();
   }
   // Un transform en <html> desplaza lo fijo: se compensa midiendo dónde quedó el contenedor.
   const origen = host.getBoundingClientRect();
@@ -408,7 +481,16 @@ function dibujar(ahora) {
     [popup?.raiz, popup?.campo, lugarDelPopup], [aviso, avisado?.campo, lugarDelAviso], [ayuda, campoAyuda, lugarDelAviso],
   ]) {
     if (!nodo || !campo) continue;
-    const { x, y } = lugar(cajaDe(campo), cajaDe(nodo), v);
+    const caja = cajaDe(nodo);
+    let { x, y } = lugar(cajaVisible(campo, ahora), caja, v);
+    if (nodo !== popup?.raiz) {
+      // Con campos apilados, el aviso de uno caería sobre el logo del siguiente.
+      for (const logo of [conFoco, conMouse]) {
+        if (!logo.visible || logo.campo === campo) continue;
+        const l = cajaDe(logo.nodo);
+        if (l.left < x + caja.width && l.right > x && l.top < y + caja.height && l.bottom > y) x = Math.max(0, l.left - caja.width - 6);
+      }
+    }
     mover(nodo, x - origen.left, y - origen.top);
   }
   if (popup || avisado || conFoco.campo || conMouse.campo) animar();
@@ -440,8 +522,19 @@ function alEnfocar(e) {
   vigilarRaices(e);
   const el = e.composedPath()[0];
   anotarContrasena(el);
-  if (popup && el !== popup.campo) cerrarPopup();
-  enfocar(esRellenable(el) ? el : null);
+  const campo = campoDe(el);
+  if (popup && campo !== popup.campo) cerrarPopup();
+  enfocar(campo);
+}
+
+/** Compara el foco real con el campo activo. Es la única forma de enterarse de que entró o salió de un iframe. */
+function revisarFoco() {
+  if (apagada || sombra.activeElement) return;
+  const campo = campoDe(profundo(document.activeElement));
+  if (campo === conFoco.campo) return;
+  if (popup && popup.campo !== campo) cerrarPopup(); // por ejemplo, un clic dentro de un iframe
+  enfocar(campo);
+  if (avisado && avisado.campo !== campo) despedirAviso();
 }
 
 function alDesenfocar(e) {
@@ -450,22 +543,29 @@ function alDesenfocar(e) {
     e.stopImmediatePropagation();
     return;
   }
-  setTimeout(() => {
-    const activo = profundo(document.activeElement);
-    if (sombra.activeElement || activo === conFoco.campo) return;
-    cerrarPopup(); // por ejemplo, un clic dentro de un iframe
-    conFoco.poner(null);
-    if (avisado) despedirAviso();
-  });
+  setTimeout(revisarFoco);
 }
 
 // Lo que la persona escribe manda: ya no hay nada que deshacer ni opciones que aplicar encima.
-function alEscribir(e) {
-  const el = e.composedPath()[0];
-  if (!e.isTrusted || deLaExtension(e)) return;
-  if (popup?.campo === el) cerrarPopup("conservar", { avisar: false });
-  if (avisado?.campo === el) ocultarAviso();
-  historia.delete(el);
+function alEscribir(e, campo = campoDe(e.composedPath()[0])) {
+  if (!campo || !e.isTrusted || deLaExtension(e) || performance.now() < (silencio.get(campo) ?? 0)) return;
+  if (popup?.campo === campo) cerrarPopup("conservar", { avisar: false });
+  if (avisado?.campo === campo) ocultarAviso();
+  historia.delete(campo);
+}
+
+// Lo que pasa dentro del iframe de un editor no llega a esta ventana. El editor puede reescribir su documento
+// y borrar los listeners; volver a ponerlos es gratis porque la función es siempre la misma.
+const marcos = new WeakMap();
+function vigilarMarco(iframe) {
+  const doc = iframe.contentDocument;
+  if (!doc) return;
+  if (!marcos.has(iframe)) marcos.set(iframe, { escribir: (e) => alEscribir(e, iframe), cerrar: () => { if (popup) cerrarPopup(); }, teclear: (e) => alTeclear(e, iframe) });
+  const { escribir: alEscribirDentro, cerrar, teclear } = marcos.get(iframe);
+  for (const t of ["beforeinput", "input", "paste"]) doc.addEventListener(t, alEscribirDentro, true);
+  doc.addEventListener("pointerdown", cerrar, true);
+  doc.addEventListener("keydown", teclear, true);
+  doc.addEventListener("keyup", alSoltarTecla, true);
 }
 
 let relojMouse;
@@ -474,35 +574,59 @@ function alPasar(e) {
   clearTimeout(relojMouse);
   if (deLaExtension(e)) return;
   vigilarRaices(e);
-  const el = e.composedPath()[0];
-  if (el === conMouse.campo) return;
-  if (el !== conFoco.campo && !popup && esRellenable(el)) conMouse.poner(el);
+  const campo = campoDe(e.composedPath()[0]);
+  if (campo && campo === conMouse.campo) return;
+  if (campo && campo !== conFoco.campo && !popup) conMouse.poner(campo);
   else if (conMouse.campo) relojMouse = setTimeout(() => conMouse.poner(null), 150);
 }
 
 window.addEventListener("focusin", alEnfocar, true);
 window.addEventListener("focusout", alDesenfocar, true);
-window.addEventListener("blur", (e) => { if (entrando || e.relatedTarget === host) e.stopImmediatePropagation(); }, true);
-window.addEventListener("input", alEscribir, true);
+window.addEventListener("blur", (e) => {
+  if (e.target === window) setTimeout(revisarFoco);
+  else if (entrando || e.relatedTarget === host) e.stopImmediatePropagation();
+}, true);
+window.addEventListener("focus", (e) => { if (e.target === window) setTimeout(revisarFoco); }, true);
+for (const t of ["beforeinput", "input", "paste"]) window.addEventListener(t, (e) => alEscribir(e), true);
 window.addEventListener("pointerover", alPasar, true);
 document.addEventListener("pointerleave", () => conMouse.poner(null));
 window.addEventListener("pointerdown", (e) => { if (popup && !deLaExtension(e)) cerrarPopup(); }, true);
 
 let tragarEscape = false;
-window.addEventListener("keydown", (e) => {
+function alTeclear(e, campo = campoDe(e.composedPath()[0])) {
+  if (prestado?.debe && !enCantidad() && /^(\d|Backspace|Enter)$/.test(e.key)) {
+    if (e.key === "Enter") prestado.cerrar = true;
+    else prestado.teclas.push(e.key);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !deLaExtension(e)
+    && campo && intacto(campo) && (!esEditor(campo) || sinDeshacerPropio(campo))) {
+    // El navegador no registra lo que escribe la extensión: su Ctrl+Z no haría nada y se perdería lo anterior.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const { original } = historia.get(campo);
+    if (popup?.campo === campo) return cerrarPopup("deshacer");
+    if (avisado?.campo === campo) ocultarAviso();
+    ultimoClic = null;
+    return restaurar(campo, original);
+  }
   if (e.key !== "Escape" || !popup) return;
   // Solo cierra el popup, no el modal de la página que haya debajo.
   e.preventDefault();
   e.stopImmediatePropagation();
   tragarEscape = true;
   cerrarPopup();
-}, true);
-window.addEventListener("keyup", (e) => {
+}
+function alSoltarTecla(e) {
   if (e.key === "Escape" && tragarEscape) {
     tragarEscape = false;
     e.stopImmediatePropagation();
   }
-}, true);
+}
+window.addEventListener("keydown", (e) => alTeclear(e), true);
+window.addEventListener("keyup", alSoltarTecla, true);
 
 // ---------- Arranque ----------
 
@@ -518,8 +642,7 @@ function revisarSitio() {
     conMouse.poner(null);
     return;
   }
-  const el = profundo(document.activeElement);
-  if (esRellenable(el)) enfocar(el);
+  revisarFoco();
 }
 
 alCambiarPreferencias((cambios) => {

@@ -10,3 +10,6 @@ export const coincide = (n, selector) => Element.prototype.matches.call(n, selec
 
 /** El siguiente hacia arriba tal como se dibuja: pasa por los <slot> y sale de los shadow roots. */
 export const subir = (n) => leer(Element, "assignedSlot", n) ?? padreElemento(n) ?? Node.prototype.getRootNode.call(n).host ?? null;
+
+/** Contenido que no es texto: un editor que solo tiene esto no está vacío. */
+export const INCRUSTADOS = "img, picture, table, video, audio, figure, hr, iframe, svg, canvas, object, embed, math";

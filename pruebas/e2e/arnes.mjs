@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import { PAGINAS } from './paginas.mjs';
 
@@ -52,10 +53,32 @@ export async function abrirNavegador(nombre) {
   return { navegador, cerrar };
 }
 
+// Las bibliotecas de editores se sirven desde node_modules; las que son módulos, empaquetadas en memoria.
+let modulos;
+async function servirArchivo(ruta, respuesta) {
+  const tipo = { '.js': 'text/javascript', '.css': 'text/css' }[path.extname(ruta)] ?? 'application/octet-stream';
+  try {
+    let datos;
+    if (ruta === '/modulos.js') {
+      modulos ??= build({ entryPoints: [path.join(RAIZ, 'pruebas/e2e/modulos.mjs')], bundle: true, write: false, format: 'iife', logLevel: 'error' });
+      datos = (await modulos).outputFiles[0].contents;
+    } else {
+      const archivo = path.normalize(path.join(RAIZ, 'node_modules', ruta.slice(5)));
+      if (!archivo.startsWith(path.join(RAIZ, 'node_modules') + path.sep)) throw new Error('fuera de node_modules');
+      datos = await fs.promises.readFile(archivo);
+    }
+    respuesta.writeHead(200, { 'content-type': `${tipo}; charset=utf-8`, 'cache-control': 'max-age=600' }).end(datos);
+  } catch {
+    respuesta.writeHead(404).end();
+  }
+}
+
 export async function abrirServidor() {
   const servidor = http.createServer((peticion, respuesta) => {
     if (peticion.url === '/favicon.ico') { respuesta.writeHead(204).end(); return; }
-    const pagina = PAGINAS[peticion.url.split('?')[0]];
+    const ruta = decodeURIComponent(peticion.url.split('?')[0]);
+    if (ruta === '/modulos.js' || ruta.startsWith('/npm/')) { servirArchivo(ruta, respuesta); return; }
+    const pagina = PAGINAS[ruta];
     if (!pagina) { respuesta.writeHead(404).end(); return; }
     respuesta.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...pagina.cabeceras });
     respuesta.end(pagina.html);

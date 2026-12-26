@@ -45,13 +45,13 @@ const oraciones = (r, n, inicio) =>
  */
 export const largoEnviado = (t) => t.length + (t.match(/\n/g)?.length ?? 0);
 
-/** Recorta en un espacio y cierra con punto, sin pasar de `max`. */
-export function recortar(texto, max) {
-  if (largoEnviado(texto) <= max) return texto;
+/** Recorta en un espacio y cierra con punto, sin pasar de `max`. `costo` dice cuánto ocupa un texto. */
+export function recortar(texto, max, costo = largoEnviado) {
+  if (costo(texto) <= max) return texto;
   if (max < 4) return texto.slice(0, max).trim();
   // Se reserva un lugar para el punto final.
   let corte = texto.slice(0, max - 1);
-  while (largoEnviado(corte) > max - 1) corte = corte.slice(0, -1);
+  while (corte.length > 1 && costo(corte) > max - 1) corte = corte.slice(0, -1);
   // Si el corte cayó justo al final de una palabra, esa palabra se conserva.
   if (/[^\s.,]/.test(texto.charAt(corte.length))) {
     const espacio = corte.search(/\s\S*$/);
@@ -62,17 +62,18 @@ export function recortar(texto, max) {
 
 /**
  * @param {{unidad:"parrafos"|"oraciones"|"palabras"|"caracteres", cantidad:number,
- *   largo?:"corto"|"medio"|"largo", inicio?:boolean, max?:number, semilla?:number}} o
- *   `max` en 0 significa sin máximo.
+ *   largo?:"corto"|"medio"|"largo", inicio?:boolean, max?:number, porParrafo?:number, semilla?:number}} o
+ *   `max` en 0 significa sin máximo. `porParrafo` es lo que añaden las etiquetas de cada párrafo en un editor.
  * @returns {{texto:string, pedido:number, recortado:boolean}}
  */
 export function generar(o) {
   const r = azar(o.semilla ?? 7);
   const max = o.max || 0;
+  const extra = o.porParrafo || 0;
   const n = Math.min(TOPE[o.unidad], Math.max(1, Math.floor(o.cantidad) || 1));
 
   if (o.unidad === "caracteres") {
-    const pedidos = max ? Math.min(n, max) : n;
+    const pedidos = max ? Math.min(n, Math.max(1, max - extra)) : n;
     let t = o.inicio ? INICIO + "." : oracion(r);
     while (t.length < pedidos) t += " " + oracion(r);
     t = t.slice(0, pedidos);
@@ -90,6 +91,6 @@ export function generar(o) {
     const base = o.inicio ? INICIO.split(" ").slice(0, n) : [];
     t = mayuscula([...base, ...palabras(r, n - base.length)].join(" ").replace(/,$/, ""));
   }
-  const texto = max ? recortar(t, max) : t;
+  const texto = max ? recortar(t, max, (c) => largoEnviado(c) + extra * c.split("\n\n").length) : t;
   return { texto, pedido: t.length, recortado: texto !== t };
 }

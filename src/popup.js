@@ -27,7 +27,7 @@ const casilla = (k, texto, marcada, oculta) =>
 
 /**
  * @param {{nombre:string, max:number, unRenglon:boolean, ajustes:object, recordar:boolean,
- *   alCambiar:(motivo:"ajustes"|"otro"|"recordar")=>void, alCerrar:(modo:"conservar"|"deshacer")=>void}} o
+ *   alCambiar:(motivo:"ajustes"|"teclado"|"otro"|"recordar")=>void, alCerrar:(modo:"conservar"|"deshacer")=>void}} o
  */
 export function popupDeTexto(o) {
   const unidad = o.unRenglon && o.ajustes.unidad === "parrafos" ? "palabras" : o.ajustes.unidad;
@@ -81,13 +81,18 @@ export function popupDeTexto(o) {
     const k = e.target.dataset.k;
     if (k === "cantidad" && !(Number(cantidad.value) >= 1)) return; // a medio escribir
     if (k === "unidad") cantidad.value = String(CANTIDAD_INICIAL[leer("unidad")]);
-    cambio(k === "recordar" ? "recordar" : "ajustes");
+    cambio(k === "recordar" ? "recordar" : k === "cantidad" ? "teclado" : "ajustes");
   });
   cantidad.addEventListener("change", () => { cantidad.value = String(leerCantidad()); });
-  cantidad.addEventListener("keydown", (e) => { if (e.key === "Enter") o.alCerrar("conservar"); });
+  cantidad.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // el foco vuelve al campo, y ahí Enter enviaría el formulario o partiría el texto
+    o.alCerrar("conservar");
+  });
 
   return {
     raiz,
+    cantidad,
     ajustes: () => ({
       unidad: leer("unidad"), cantidad: leerCantidad(), largo: leer("largo"),
       inicio: uno("[data-k=inicio]").checked, respetar: uno("[data-k=respetar]").checked,

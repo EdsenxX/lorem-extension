@@ -28,6 +28,7 @@ Pedir acceso a todos los sitios puede alargar la revisión.
 > Para quien prueba o diseña formularios. Al entrar en un campo aparece un pequeño logo: un clic y el campo queda lleno con un texto del tamaño correcto.
 >
 > - Texto corto en los inputs y párrafos en los textareas
+> - También en editores como TinyMCE, CKEditor, Quill o TipTap
 > - Respeta el máximo de caracteres del campo
 > - Valores válidos para correo, teléfono, dirección web, número y fecha
 > - Doble clic, o mantener presionado, para elegir párrafos, oraciones, palabras o caracteres exactos
@@ -41,9 +42,10 @@ Pedir acceso a todos los sitios puede alargar la revisión.
 **Justificación de permisos**
 
 - *Acceso a todos los sitios:* el logo tiene que aparecer dentro de los campos de cualquier página que la persona esté probando.
+- *Script en el contexto de la página (`world: "MAIN"`):* los editores enriquecidos solo aceptan cambios por su propia API de JavaScript. Ese script solo escribe el texto de relleno y lo deshace.
 - *storage:* guarda los ajustes del clic y los sitios donde se apagó.
 - *activeTab:* permite que la ventana del botón sepa en qué sitio está, para apagarla ahí.
 
 ## Política de privacidad
 
-> Lorem en un clic no recopila, guarda ni envía datos personales ni el contenido de las páginas. Lee el campo en uso solo para saber su tipo y su máximo de caracteres, dentro del navegador. Las preferencias (ajustes del clic y sitios donde se apagó) se guardan en el navegador y se borran al desinstalar la extensión.
+> Lorem en un clic no recopila, guarda ni envía datos personales ni el contenido de las páginas. Lee el campo en uso solo para saber su tipo y su máximo de caracteres y para poder deshacer, dentro del navegador. Las preferencias (ajustes del clic y sitios donde se apagó) se guardan en el navegador y se borran al desinstalar la extensión.

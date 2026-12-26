@@ -53,3 +53,22 @@ test("recorta en palabra completa y avisa", () => {
 test("cantidades absurdas no cuelgan ni fallan", () => {
   for (const cantidad of [0, -5, NaN, 1e12, 2.7]) for (const unidad of UNIDADES) assert.ok(generar({ unidad, cantidad }).texto.length > 0);
 });
+
+test('en un editor, el máximo cuenta las etiquetas de cada párrafo', () => {
+  for (const max of [40, 120, 300, 777]) {
+    for (let semilla = 1; semilla < 40; semilla++) {
+      const { texto } = generar({ unidad: 'parrafos', cantidad: 3, largo: 'corto', inicio: true, max, porParrafo: 7, semilla });
+      const parrafos = texto.split('\n\n');
+      const html = parrafos.map((p) => `<p>${p}</p>`).join('');
+      assert.ok(html.length <= max, `${html.length} > ${max}`);
+      assert.ok(parrafos.every((p) => p.trim()), 'quedó un párrafo vacío');
+    }
+  }
+});
+
+test('recortar respeta el costo que se le indique', () => {
+  const doble = (t) => t.length * 2;
+  const r = recortar('uno dos tres cuatro cinco', 30, doble);
+  assert.ok(doble(r) <= 30 && /^uno dos.*\.$/.test(r), r);
+  assert.equal(recortar('uno dos', 14, doble), 'uno dos');
+});
