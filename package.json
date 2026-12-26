@@ -1,6 +1,6 @@
 {
   "name": "lorem-extension",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Extensión para Chrome y Firefox que llena campos con texto de relleno desde el propio campo.",
   "type": "module",
@@ -11,6 +11,7 @@
     "build": "node scripts/construir.mjs",
     "test": "node --test \"pruebas/unidad/*.test.mjs\"",
     "test:e2e": "npm run build && node --test \"pruebas/e2e/*.test.mjs\"",
+    "test:gutenberg": "npm run build && npm --prefix pruebas/gutenberg install --ignore-scripts --legacy-peer-deps --no-package-lock --no-audit --no-fund && node --test pruebas/gutenberg/gutenberg.test.mjs",
     "zip": "npm run build && node scripts/empaquetar.mjs"
   },
   "devDependencies": {
@@ -20,10 +21,17 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "ckeditor4": "^4.22.1",
+    "draft-js": "^0.11.7",
     "esbuild": "^0.28.2",
     "lexical": "^0.54.0",
     "puppeteer-core": "^26.3.0",
     "quill": "^2.0.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "slate": "^0.148.4",
+    "slate-dom": "^0.148.3",
+    "slate-history": "^0.148.1",
+    "slate-react": "^0.148.2",
     "tinymce": "^8.12.0"
   }
 }

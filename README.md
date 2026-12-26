@@ -4,7 +4,7 @@ Extensión para Chrome (123 o posterior) y Firefox (142 o posterior) que llena c
 
 - **Clic en el logo:** inserta un texto a la medida: corto en un input, párrafos en un textarea y un valor válido en correo, teléfono, dirección web, número y fecha.
 - **Doble clic o mantener presionado:** abre las opciones (párrafos, oraciones, palabras o caracteres, cantidad, largo). El texto cambia en vivo dentro del campo.
-- **Editores enriquecidos:** funciona en TinyMCE, CKEditor 4 y 5, Quill, TipTap, ProseMirror, Lexical y cualquier `contenteditable`. Inserta párrafos de verdad y Deshacer devuelve lo que había con su formato.
+- **Editores enriquecidos:** funciona en TinyMCE, CKEditor 4 y 5, Quill, TipTap, ProseMirror, Lexical, Slate, Draft.js, Gutenberg (WordPress) y cualquier `contenteditable`. Inserta párrafos de verdad y Deshacer devuelve lo que había con su formato.
 - **Máximo del campo:** se toma de `maxlength`, de los atributos de las bibliotecas de validación comunes, del `pattern` o de textos cercanos como "máx. 60" o "0/250". Si la página recorta el texto, la extensión lo aprende para la siguiente vez.
 - **Convive con otras extensiones:** si un gestor de contraseñas ya puso su botón en el campo, el logo se coloca al lado.
 - **No aparece** en contraseñas, tarjetas, códigos de un solo uso, campos bloqueados o de solo lectura, ni editores de código.
@@ -32,6 +32,7 @@ Las pestañas que ya estaban abiertas hay que recargarlas.
 | `npm run build` | Genera `dist/chrome` y `dist/firefox` |
 | `npm test` | Pruebas unitarias |
 | `npm run test:e2e` | Pruebas con Chrome y Firefox reales |
+| `npm run test:gutenberg` | Pruebas con Gutenberg; la primera vez descarga unos 400 MB en `pruebas/gutenberg` |
 | `npm run zip` | Crea los `.zip` para las tiendas y el del código fuente |
 | `node scripts/iconos.mjs` | Regenera los PNG desde `iconos/logo.svg` |
 
@@ -50,7 +51,7 @@ Las pestañas que ya estaban abiertas hay que recargarlas.
 
 ## Límites conocidos
 
-- En un editor enriquecido se reemplaza todo su contenido, igual que en un textarea.
+- En un editor enriquecido se reemplaza todo su contenido, igual que en un textarea. En Gutenberg, solo el bloque donde está el cursor; al pedir varios párrafos, cada uno es un bloque.
 - Los editores que dibujan su propio texto, como Google Docs, no están soportados.
 - En un editor que limpia lo que se pega, los párrafos quedan como él los deje.
 - Un límite que solo valida el servidor no se puede detectar.

@@ -1,6 +1,6 @@
 // Dónde va cada cosa. Todas las medidas son coordenadas de la ventana.
 import { cajaDe, contiene, hijos, padreElemento, subir } from "./arbol.js";
-import { esEditor, raizDe } from "./editor.js";
+import { esBloque, esEditor, raizDe } from "./editor.js";
 
 const SEPARACION = 8;
 
@@ -127,6 +127,8 @@ export function lugarDelLogo(el, caja, propio) {
     if (doc) desde += Math.max(0, doc.defaultView.innerWidth - doc.documentElement.clientWidth);
   }
   if (TIPOS_CON_CONTROL.has(el.type) || el.hasAttribute("list")) desde += 20;
+  // Gutenberg pone ahí su «+» en los párrafos vacíos, a veces desde fuera del iframe, donde no se ve.
+  if (el.localName === "p" && esBloque(el)) desde += 30;
   const relleno = parseFloat(rtl ? css.paddingLeft : css.paddingRight) || 0;
   // Un icono puesto como fondo se anuncia con un relleno amplio de ese lado.
   if (css.backgroundImage !== "none" && relleno >= 24) desde = Math.max(desde, relleno);

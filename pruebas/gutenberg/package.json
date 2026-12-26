@@ -1,0 +1,16 @@
+{
+  "name": "pruebas-gutenberg",
+  "private": true,
+  "type": "module",
+  "description": "Gutenberg pesa más de 400 MB: se instala aparte y solo para estas pruebas.",
+  "dependencies": {
+    "@wordpress/block-editor": "20.3.1",
+    "@wordpress/block-library": "12.4.1",
+    "@wordpress/blocks": "17.4.1",
+    "@wordpress/components": "45.2.1",
+    "@wordpress/data": "11.4.1",
+    "@wordpress/format-library": "6.4.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

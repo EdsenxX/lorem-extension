@@ -135,6 +135,100 @@ function conLexical(raiz) {
   };
 }
 
+// ---------- Editores hechos con React ----------
+
+/** Propiedades de los componentes que envuelven a un nodo, del más cercano al más lejano. */
+function* propsDeReact(nodo) {
+  const clave = Object.keys(nodo).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$"));
+  for (let f = clave && nodo[clave]; f; f = f.return) if (f.memoizedProps) yield f.memoizedProps;
+}
+
+function conSlate(raiz) {
+  if (!raiz.matches("[data-slate-editor]")) return;
+  let ed;
+  for (const p of propsDeReact(raiz)) if (Array.isArray(p.editor?.children) && p.editor.apply && p.editor.insertBreak) { ed = p.editor; break; }
+  if (!ed) return;
+  const orilla = (alFinal) => {
+    const path = [];
+    let n = ed;
+    while (n.children) {
+      path.push(alFinal ? n.children.length - 1 : 0);
+      n = n.children[path.at(-1)];
+    }
+    return { path, offset: alFinal ? n.text.length : 0 };
+  };
+  const seleccionar = (anchor, focus) => ed.apply({ type: "set_selection", properties: ed.selection, newProperties: { anchor, focus } });
+  const final = () => seleccionar(orilla(true), orilla(true));
+  const enBloque = (tarea) => (ed.withoutNormalizing ? ed.withoutNormalizing(tarea) : tarea());
+  return {
+    // React pinta un momento después, y al hacerlo recupera el foco.
+    tarda: 60,
+    foto: () => structuredClone(ed.children),
+    poner: (parrafos) => {
+      seleccionar(orilla(false), orilla(true));
+      ed.deleteFragment();
+      parrafos.forEach((p, i) => {
+        if (i) ed.insertBreak();
+        ed.insertText(p);
+      });
+    },
+    restaurar: (nodos) => {
+      enBloque(() => {
+        nodos.forEach((node, i) => ed.apply({ type: "insert_node", path: [i], node: structuredClone(node) }));
+        while (ed.children.length > nodos.length) ed.apply({ type: "remove_node", path: [ed.children.length - 1], node: ed.children.at(-1) });
+      });
+    },
+    final,
+  };
+}
+
+const agregados = new WeakMap(); // bloque -> los que se crearon para sus demás párrafos
+
+function conGutenberg(raiz) {
+  const clave = raiz.getAttribute("data-wp-block-attribute-key");
+  const id = raiz.closest("[data-block]")?.dataset.block;
+  if (!clave || !id) return;
+  // Hay páginas con varios almacenes: el bueno es el que envuelve al bloque.
+  let datos;
+  for (const p of propsDeReact(raiz)) {
+    datos = [p.registry, p.value].find((r) => r?.dispatch && r.select && r.batch);
+    if (datos) break;
+  }
+  datos ??= window.wp?.data ?? window.parent.wp?.data;
+  const ver = datos?.select("core/block-editor");
+  const hacer = datos?.dispatch("core/block-editor");
+  if (!ver?.getBlock(id)) return;
+  const quitarAgregados = () => {
+    // Si alguien ya escribió en uno, deja de ser nuestro.
+    const nuestros = (agregados.get(raiz) ?? []).filter((b) => String(ver.getBlock(b.clientId)?.attributes.content ?? "") === b.attributes.content);
+    agregados.delete(raiz);
+    if (nuestros.length) hacer.removeBlocks(nuestros.map((b) => b.clientId), false);
+  };
+  const crear = (texto) => ({
+    clientId: "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)),
+    name: "core/paragraph", isValid: true, attributes: { content: escapar(texto) }, innerBlocks: [],
+  });
+  const poner = (valor, resto = []) => datos.batch(() => {
+    quitarAgregados();
+    hacer.updateBlockAttributes(id, { [clave]: valor });
+    if (!resto.length) return;
+    const bloques = resto.map(crear);
+    hacer.insertBlocks(bloques, ver.getBlockIndex(id) + 1, ver.getBlockRootClientId(id) || undefined, false);
+    agregados.set(raiz, bloques);
+  });
+  return {
+    tarda: 60,
+    foto: () => ver.getBlock(id).attributes[clave],
+    poner: (parrafos) => {
+      const caben = ver.getBlockName(id) === "core/paragraph" && ver.canInsertBlockType("core/paragraph", ver.getBlockRootClientId(id) || undefined);
+      if (caben) poner(escapar(parrafos[0]), parrafos.slice(1));
+      else poner(parrafos.map(escapar).join("<br><br>"));
+    },
+    restaurar: (valor) => poner(valor ?? ""),
+    final: () => hacer.selectionChange(id, clave, raiz.textContent.length, raiz.textContent.length),
+  };
+}
+
 // ---------- Cualquier otro contenteditable ----------
 
 const turnos = new WeakMap();
@@ -143,7 +237,10 @@ const ignoranPegado = new WeakSet(); // lo cancelan y no insertan nada
 const ESPERA_PEGADO = 800;
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const tieneFoco = (raiz) => raiz.contains(raiz.getRootNode().activeElement);
+const tieneFoco = (raiz) => {
+  const a = raiz.getRootNode().activeElement;
+  return raiz.contains(a) || !!(a?.isContentEditable && a.contains(raiz));
+};
 
 /** El foco se puede tomar del popup o de la nada, nunca de otro campo al que ya pasó la persona. */
 function puedeTomarFoco(raiz) {
@@ -282,7 +379,7 @@ function generico(raiz, el) {
   };
 }
 
-const ADAPTADORES = { tinymce: conTinymce, ckeditor5: conCkeditor5, ckeditor4: conCkeditor4, quill: conQuill, tiptap: conTiptap, lexical: conLexical, generico };
+const ADAPTADORES = { tinymce: conTinymce, ckeditor5: conCkeditor5, ckeditor4: conCkeditor4, quill: conQuill, tiptap: conTiptap, lexical: conLexical, slate: conSlate, gutenberg: conGutenberg, generico };
 
 function elegir(raiz, el) {
   for (const [nombre, crear] of Object.entries(ADAPTADORES)) {
@@ -293,13 +390,19 @@ function elegir(raiz, el) {
   }
 }
 
-function conAvisos(el, tarea) {
+function conAvisos(el, { tarda, final }, tarea) {
   avisar(el, TOMA);
   let promesa;
   try {
     promesa = tarea();
   } finally {
-    if (!promesa?.finally) for (const tipo of [SUELTA, FIN]) avisar(el, tipo); // la ruta genérica termina después y avisa por su cuenta
+    // La ruta genérica termina después y avisa por su cuenta.
+    const terminar = () => { for (const tipo of [SUELTA, FIN]) avisar(el, tipo); };
+    if (tarda) setTimeout(() => {
+      if (el.isConnected && puedeTomarFoco(el)) final();
+      setTimeout(terminar, tarda);
+    }, tarda);
+    else if (!promesa?.finally) terminar();
   }
 }
 
@@ -317,11 +420,11 @@ function atender(el, pedido) {
   }
   if (pedido.op === "consultar") return { simple: !!adaptador.simple };
   if (pedido.op === "final") adaptador.final();
-  if (pedido.op === "poner") conAvisos(el, () => adaptador.poner(pedido.parrafos));
+  if (pedido.op === "poner") conAvisos(el, adaptador, () => adaptador.poner(pedido.parrafos));
   if (pedido.op === "restaurar") {
     const foto = fotos.get(el)?.get(pedido.id);
     if (!foto || foto.nombre !== adaptador.nombre) return null;
-    conAvisos(el, () => adaptador.restaurar(foto.dato));
+    conAvisos(el, adaptador, () => adaptador.restaurar(foto.dato));
   }
   return {};
 }

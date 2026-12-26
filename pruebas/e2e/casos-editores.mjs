@@ -69,7 +69,10 @@ export function casosEditores(navegador) {
         await pausa(150); // nadie llega a la cantidad y teclea antes de esto
         await cantidad(p, p, 12);
         await esperarDatos('el popup escribe en vivo sin perder el foco', (d) => palabras(texto(d)) === 12);
-        assert.equal(await p.evaluate(() => document.querySelector('lorem-relleno').shadowRoot.activeElement?.dataset.k), 'cantidad');
+        // Los editores hechos con React repintan un momento después; el foco debe volver y quedarse.
+        const enCantidad = () => document.querySelector('lorem-relleno').shadowRoot.activeElement?.dataset.k === 'cantidad';
+        await pausa(250);
+        assert.ok(await p.evaluate(enCantidad), 'el foco no volvió a la cantidad');
         await p.keyboard.press('Backspace');
         await pausa(330); // justo cuando el editor se está actualizando
         await p.keyboard.type('5');
@@ -235,6 +238,18 @@ export function casosEditores(navegador) {
         assert.equal(await datos(), antes, ruta);
         await p.close();
       }
+    });
+
+    it('en Slate reemplaza y devuelve también las imágenes', LIMITE, async () => {
+      const p = await abrir('/editor-slate-imagen');
+      const antes = await datos();
+      const c = await (await p.$('[data-slate-editor]')).boundingBox();
+      await p.mouse.click(c.x + 200, c.y + 25);
+      await (await logoDe(p, await p.$('[data-slate-editor]'))).click();
+      await esperarDatos('reemplaza todo', (d) => d.includes('Lorem') && !d.includes('mundo') && !d.includes('<img'));
+      await pausa(500);
+      await deshacerDelAviso(p);
+      await esperarDatos('vuelve todo', (d) => d === antes);
     });
 
     it('un título con editor en línea recibe texto corto, sin párrafos', LIMITE, async () => {

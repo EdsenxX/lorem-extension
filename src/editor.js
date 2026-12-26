@@ -6,6 +6,26 @@ const DE_CODIGO = ".cm-editor, .CodeMirror, .monaco-editor, .ace_editor";
 const CONOCIDOS = ".ck-editor__editable, .mce-content-body, .cke_editable, .ql-editor";
 const MARCOS = ".ck-editor, .tox-tinymce, .mce-tinymce, .cke, .ql-container";
 
+// En Gutenberg cada texto de un bloque es un campo aparte, aunque a ratos todo el lienzo sea editable.
+const BLOQUE = "[data-wp-block-attribute-key]";
+const LIENZO = ".block-editor-writing-flow, .block-editor-iframe__body";
+export const esBloque = (el) => el.matches(BLOQUE);
+
+/** El lienzo de Gutenberg si es él quien tiene el foco: entonces solo la selección dice en qué bloque se está. */
+export const esLienzo = (n) => n?.nodeType === 1 && n.matches(LIENZO);
+
+function bloqueDe(nodo) {
+  let n = nodo;
+  if (esLienzo(nodo)) {
+    const s = nodo.ownerDocument.getSelection();
+    const de = (x) => (x?.nodeType === 1 ? x : x?.parentElement)?.closest(BLOQUE);
+    n = de(s?.anchorNode);
+    if (!n || n !== de(s.focusNode)) return null; // nada, o varios bloques a la vez
+  }
+  const bloque = n.closest(BLOQUE);
+  return bloque?.getAttribute("contenteditable") !== "false" && bloque?.isContentEditable && bloque.getAttribute("aria-readonly") !== "true" ? bloque : null;
+}
+
 export function raizDe(el) {
   if (el.localName !== "iframe") return el;
   try {
@@ -17,7 +37,7 @@ export function raizDe(el) {
 
 function esMarcoEditor(iframe) {
   const cuerpo = raizDe(iframe);
-  return !!cuerpo && (cuerpo.isContentEditable || cuerpo.ownerDocument.designMode === "on");
+  return !!cuerpo && !esLienzo(cuerpo) && (cuerpo.isContentEditable || cuerpo.ownerDocument.designMode === "on");
 }
 
 function loAtiendeElPadre(n) {
@@ -33,6 +53,11 @@ function loAtiendeElPadre(n) {
 export function editorDe(nodo) {
   if (nodo?.nodeType !== 1) return null;
   if (nodo.localName === "iframe") return esMarcoEditor(nodo) ? nodo : null;
+  if (nodo.closest(LIENZO)) {
+    const bloque = bloqueDe(nodo);
+    // El título de la entrada vive en el lienzo, pero no es un bloque.
+    return bloque ?? (esLienzo(nodo) ? null : nodo.closest('.rich-text[contenteditable="true"]'));
+  }
   if (!nodo.isContentEditable) return null;
   let raiz = nodo;
   // Las tablas e imágenes de un editor traen zonas editables anidadas: cuenta la de más afuera.
@@ -49,6 +74,7 @@ export function textoDe(el) {
 
 export function esEditorCorto(el) {
   if (/^h[1-6]$/.test(el.localName)) return true;
+  if (el.localName !== "iframe" && esBloque(el)) return el.localName !== "p"; // elementos de lista, botones, pies de foto
   if (el.localName === "iframe" || el.matches(CONOCIDOS) || el.getAttribute("aria-multiline") === "true") return false;
   return el.clientHeight < 46;
 }
@@ -68,7 +94,14 @@ export const marcoDe = (el) => el.closest(MARCOS) ?? el;
 
 export function enfocarEditor(el) {
   if (el.localName === "iframe") el.contentWindow.focus();
-  raizDe(el)?.focus({ preventScroll: true });
+  const lienzo = el.closest(LIENZO);
+  if (lienzo?.isContentEditable) {
+    // Lo que está dentro de algo editable no recibe el foco por su cuenta.
+    lienzo.focus({ preventScroll: true });
+    const s = el.ownerDocument.getSelection();
+    s.selectAllChildren(el);
+    s.collapseToEnd();
+  } else raizDe(el)?.focus({ preventScroll: true });
 }
 
 // ---------- Conversación con puente.js ----------

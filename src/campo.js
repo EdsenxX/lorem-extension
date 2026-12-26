@@ -1,6 +1,6 @@
 // Todo lo que se sabe de un campo: si se puede llenar, qué admite y cómo escribir en él.
 import { generar } from "./generador.js";
-import { editorDe, esEditor, esEditorCorto, escribirEnEditor, fotografiar, fuenteDe, marcoDe, restaurarEditor, textoDe } from "./editor.js";
+import { editorDe, esBloque, esEditor, esEditorCorto, escribirEnEditor, fotografiar, fuenteDe, marcoDe, restaurarEditor, textoDe } from "./editor.js";
 
 const TIPOS_TEXTO = new Set(["text", "search", "email", "tel", "url"]);
 const TIPOS_FECHA = new Set(["date", "time", "datetime-local", "month", "week"]);
@@ -100,6 +100,7 @@ export function maximoEnTexto(texto, largoActual) {
 
 const OTRO_CAMPO = "input, textarea, select, label, [contenteditable]";
 function textosCercanos(el) {
+  if (esEditor(el) && el.localName !== "iframe" && esBloque(el)) return []; // sus vecinos son contenido, no ayudas
   const raiz = el.getRootNode();
   const caja = esEditor(el) ? marcoDe(el) : el;
   const descritos = `${el.getAttribute("aria-describedby") ?? ""} ${el.getAttribute("aria-labelledby") ?? ""}`.split(/\s+/).filter(Boolean).map((id) => raiz.getElementById?.(id));
@@ -136,6 +137,8 @@ const ETIQUETAS_POR_PARRAFO = "<p></p>".length;
 export function nombreDe(el) {
   if (esEditor(el)) {
     const rotulo = fuenteDe(el)?.labels?.[0] ?? el.ownerDocument.getElementById(el.getAttribute("aria-labelledby")?.split(/\s+/)[0] ?? "");
+    const bloque = el.closest("[data-title]")?.dataset.title;
+    if (bloque) return limpiarNombre(bloque);
     const propio = marcoDe(el) === el ? el.getAttribute("aria-label") : ""; // los editores conocidos ponen ahí ayuda, no un nombre
     return limpiarNombre(rotulo?.textContent || propio || el.dataset.placeholder || "Editor de texto");
   }

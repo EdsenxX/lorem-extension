@@ -39,6 +39,11 @@ const FABRICAS = {
     cuerpo: (v) => `<style>#campo{width:600px}.ProseMirror,#campo[contenteditable]{min-height:110px;border:1px solid #999;white-space:pre-wrap}</style><div id="campo" ${n === 'lexical' ? 'contenteditable="true"' : ''}></div><script src="/modulos.js"></script>
       <script>window.datos = crear${n[0].toUpperCase() + n.slice(1)}(campo, ${JSON.stringify(v).replaceAll('</', '<\\/')});</script>`,
   }])),
+  ...Object.fromEntries(Object.entries({ slate: '[data-slate-editor]', draft: '.public-DraftEditor-content' }).map(([n, campo]) => [n, {
+    campo,
+    cuerpo: (v) => `<style>#campo{width:600px;border:1px solid #999}${campo}{min-height:110px}</style><div id="campo"></div><script src="/modulos.js"></script>
+      <script>{ const leer = crear${n[0].toUpperCase() + n.slice(1)}(campo, ${JSON.stringify(v).replaceAll('</', '<\\/')}); const listo = setInterval(() => { if (!document.querySelector('${campo}')) return; clearInterval(listo); window.datos = leer; }, 10); }</script>`,
+  }])),
   simple: {
     campo: '#campo',
     cuerpo: (v) => `<div id="campo" contenteditable="true" style="width:600px;min-height:110px;border:1px solid #999">${v}</div>
@@ -65,6 +70,7 @@ export const EDITORES = (pagina) => ({
   '/editor-titulo': pagina('<h1 id="titulo" contenteditable="true" style="width:600px;font-size:22px;line-height:30px;margin:0">Título</h1><div style="height:90px"></div><div id="plano" contenteditable="plaintext-only" style="width:600px;height:120px;white-space:pre-wrap"></div>'),
   '/editor-excluidos': pagina(`<div id="solo" contenteditable="false" style="height:80px">fijo</div><div id="lectura" contenteditable="true" aria-readonly="true" style="height:80px">lectura</div>
     <div class="cm-editor"><div id="codigo" class="cm-content" contenteditable="true" style="height:80px">let a = 1;</div></div>`),
+  '/editor-slate-imagen': pagina(FABRICAS.slate.cuerpo('<p>Hola</p><img>')),
   '/editor-y-campo': pagina(`<input id="otro" style="display:block;margin-bottom:10px"><div id="campo" contenteditable="true" style="width:600px;min-height:110px;border:1px solid #999"><p>Hola</p></div>
     <script>window.datos = () => campo.innerHTML; if (location.search) campo.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });</script>`),
   '/editor-tarde': pagina(`<div id="campo" contenteditable="true" style="width:600px;min-height:110px;border:1px solid #999"><p>Hola</p></div>

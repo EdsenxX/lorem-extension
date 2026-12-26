@@ -6,7 +6,7 @@ import {
   AJUSTES_CLIC, anotarContrasena, campoDe, claseDe, confirmar, escribir, esDeUnRenglon, esRellenable, estabaVacio, leer, maximoDe,
   nombreDe, reponer, respaldar, textoPara, valoresDe,
 } from "./campo.js";
-import { enfocarEditor, esEditor, huellaDe, sinDeshacerPropio, volverAlEditor } from "./editor.js";
+import { enfocarEditor, esBloque, esEditor, esLienzo, huellaDe, sinDeshacerPropio, volverAlEditor } from "./editor.js";
 import { cajaVisible, lugarDelAviso, lugarDelLogo, lugarDelPopup, seVe, temaDe, ventana } from "./posicion.js";
 import { popupDeTexto, popupDeValores } from "./popup.js";
 import { alCambiarPreferencias, guardar, leerPreferencias, POR_OMISION, sitioDe } from "./almacen.js";
@@ -211,7 +211,7 @@ const callar = (campo, ms = 1500) => { if (esEditor(campo)) silencio.set(campo, 
 const alTerminar = new WeakMap();
 window.addEventListener("lorem-relleno:fin", (e) => {
   const campo = e.composedPath()[0];
-  callar(campo, 300);
+  callar(campo, 150);
   alTerminar.get(campo)?.();
   alTerminar.delete(campo);
 }, true);
@@ -246,7 +246,9 @@ let ultimoClic = null;
 
 const ajustesDelClic = (campo) => {
   const corto = esDeUnRenglon(campo);
-  return (corto ? prefs.clicCorto : prefs.clicLargo) ?? AJUSTES_CLIC[corto ? "corto" : "largo"];
+  const base = AJUSTES_CLIC[corto ? "corto" : "largo"];
+  // En Gutenberg un párrafo es un bloque: un clic llena el bloque y no agrega otros.
+  return (corto ? prefs.clicCorto : prefs.clicLargo) ?? (campo.localName === "p" && esBloque(campo) ? { ...base, cantidad: 1 } : base);
 };
 
 function insertar(campo) {
@@ -414,6 +416,19 @@ function cerrarPopup(modo = "conservar", { avisar = true } = {}) {
  * entra a ella mientras tanto, se devuelve al terminar junto con lo que se haya tecleado.
  */
 let prestado = null;
+let finDevolucion = 0; // los editores hechos con React repintan después y vuelven a tomar el foco
+function teclearCantidad(teclas) {
+  if (!teclas.length) return;
+  const entrada = popup.cantidad;
+  entrada.value = teclas.reduce((v, t) => (t === "Backspace" ? v.slice(0, -1) : v + t), entrada.value);
+  entrada.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function volverACantidad() {
+  if (!popup?.cantidad || enCantidad()) return;
+  entrando = true;
+  popup.cantidad.focus({ preventScroll: true });
+  entrando = false;
+}
 const enCantidad = () => !!popup?.cantidad && sombra.activeElement === popup.cantidad;
 window.addEventListener("lorem-relleno:toma", () => { prestado ??= { debe: enCantidad(), teclas: [] }; }, true);
 window.addEventListener("lorem-relleno:suelta", () => {
@@ -421,16 +436,9 @@ window.addEventListener("lorem-relleno:suelta", () => {
   const { debe, teclas, cerrar } = prestado;
   prestado = null;
   if (!debe || !popup?.cantidad) return;
-  const entrada = popup.cantidad;
-  if (!enCantidad()) {
-    entrando = true;
-    entrada.focus({ preventScroll: true });
-    entrando = false;
-  }
-  if (teclas.length) {
-    entrada.value = teclas.reduce((v, t) => (t === "Backspace" ? v.slice(0, -1) : v + t), entrada.value);
-    entrada.dispatchEvent(new Event("input", { bubbles: true }));
-  }
+  finDevolucion = performance.now() + 250;
+  volverACantidad();
+  teclearCantidad(teclas);
   if (cerrar) cerrarPopup();
 }, true);
 
@@ -524,6 +532,7 @@ function alEnfocar(e) {
   anotarContrasena(el);
   const campo = campoDe(el);
   if (popup && campo !== popup.campo) cerrarPopup();
+  else if (popup && !prestado && performance.now() < finDevolucion) setTimeout(volverACantidad);
   enfocar(campo);
 }
 
@@ -580,6 +589,8 @@ function alPasar(e) {
   else if (conMouse.campo) relojMouse = setTimeout(() => conMouse.poner(null), 150);
 }
 
+// En el lienzo de Gutenberg se pasa de un bloque a otro sin que cambie el foco.
+document.addEventListener("selectionchange", () => { if (esLienzo(document.activeElement)) revisarFoco(); });
 window.addEventListener("focusin", alEnfocar, true);
 window.addEventListener("focusout", alDesenfocar, true);
 window.addEventListener("blur", (e) => {
@@ -594,11 +605,18 @@ window.addEventListener("pointerdown", (e) => { if (popup && !deLaExtension(e)) 
 
 let tragarEscape = false;
 function alTeclear(e, campo = campoDe(e.composedPath()[0])) {
-  if (prestado?.debe && !enCantidad() && /^(\d|Backspace|Enter)$/.test(e.key)) {
-    if (e.key === "Enter") prestado.cerrar = true;
-    else prestado.teclas.push(e.key);
+  const porVolver = popup?.cantidad && !enCantidad() && (prestado ? prestado.debe : performance.now() < finDevolucion);
+  if (porVolver && /^(\d|Backspace|Enter)$/.test(e.key)) {
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (prestado) {
+      if (e.key === "Enter") prestado.cerrar = true;
+      else prestado.teclas.push(e.key);
+    } else if (e.key === "Enter") cerrarPopup();
+    else {
+      volverACantidad();
+      teclearCantidad([e.key]);
+    }
     return;
   }
   if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !deLaExtension(e)

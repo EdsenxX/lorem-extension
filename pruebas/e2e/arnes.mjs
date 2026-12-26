@@ -60,7 +60,7 @@ async function servirArchivo(ruta, respuesta) {
   try {
     let datos;
     if (ruta === '/modulos.js') {
-      modulos ??= build({ entryPoints: [path.join(RAIZ, 'pruebas/e2e/modulos.mjs')], bundle: true, write: false, format: 'iife', logLevel: 'error' });
+      modulos ??= build({ entryPoints: [path.join(RAIZ, 'pruebas/e2e/modulos.mjs')], bundle: true, write: false, format: 'iife', logLevel: 'error', define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' } });
       datos = (await modulos).outputFiles[0].contents;
     } else {
       const archivo = path.normalize(path.join(RAIZ, 'node_modules', ruta.slice(5)));

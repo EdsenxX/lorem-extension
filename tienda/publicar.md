@@ -28,7 +28,7 @@ Pedir acceso a todos los sitios puede alargar la revisión.
 > Para quien prueba o diseña formularios. Al entrar en un campo aparece un pequeño logo: un clic y el campo queda lleno con un texto del tamaño correcto.
 >
 > - Texto corto en los inputs y párrafos en los textareas
-> - También en editores como TinyMCE, CKEditor, Quill o TipTap
+> - También en editores como TinyMCE, CKEditor, Quill, TipTap o los bloques de WordPress
 > - Respeta el máximo de caracteres del campo
 > - Valores válidos para correo, teléfono, dirección web, número y fecha
 > - Doble clic, o mantener presionado, para elegir párrafos, oraciones, palabras o caracteres exactos
